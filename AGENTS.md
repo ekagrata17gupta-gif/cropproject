@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## CropWatch from Orbit
+- All data is simulated in `src/lib/demo-data.ts` and held in memory by `src/state/crop-store.tsx`; no backend yet. Why: the first build is a frontend-only demo, and every data surface must stay labelled DEMO DATA until a real satellite feed exists.
+- Monitoring status comes only from `classifyTrend` in `src/lib/ndvi.ts`. Why: map colours, badges, alerts and the farmer view must agree.
+- Maps use plain Leaflet loaded inside `useEffect` (`src/components/cw/FieldMap.tsx`) with OpenStreetMap tiles. Why: Leaflet needs the browser and cannot run during server rendering.
