@@ -1,12 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FilterSelect } from "@/components/cw/FilterSelect";
+import { uniqueSorted } from "@/lib/filters";
 import { AppShell } from "@/components/cw/AppShell";
 import { AlertCard } from "@/components/cw/AlertCard";
 import { useCropStore } from "@/state/crop-store";
 
 export const Route = createFileRoute("/alerts")({
-  validateSearch: z.object({ show: z.string().optional(), severity: z.string().optional() }),
+  validateSearch: z.object({
+    show: z.string().optional(),
+    severity: z.string().optional(),
+    crop: z.string().optional(),
+    village: z.string().optional(),
+  }),
   head: () => ({
     meta: [
       { title: "Alert management | CropWatch from Orbit" },
@@ -33,23 +39,34 @@ function Alerts() {
   const show = TABS.some((t) => t.value === search.show) ? (search.show ?? "open") : "open";
   const severity = ["high", "medium", "low"].includes(search.severity ?? "") ? (search.severity ?? "any") : "any";
 
+  const crop = search.crop ?? "any";
+  const village = search.village ?? "any";
+  const fieldOf = (id: string) => fields.find((f) => f.id === id);
+  const set = (patch: { severity?: string; crop?: string; village?: string }) =>
+    void navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true });
+
+  // Severity, crop and village narrow the list; the tabs then split it by alert status.
+  const scoped = alerts.filter((a) => {
+    const f = fieldOf(a.fieldId);
+    return (
+      (severity === "any" || a.severity === severity) &&
+      (crop === "any" || f?.crop === crop) &&
+      (village === "any" || f?.village === village)
+    );
+  });
   const counts = {
-    open: alerts.filter((a) => !a.reviewedAt).length,
-    reviewed: alerts.filter((a) => a.reviewedAt).length,
-    all: alerts.length,
+    open: scoped.filter((a) => !a.reviewedAt).length,
+    reviewed: scoped.filter((a) => a.reviewedAt).length,
+    all: scoped.length,
   };
-  const visible = alerts.filter(
-    (a) =>
-      (show === "all" || (show === "open" ? !a.reviewedAt : Boolean(a.reviewedAt))) &&
-      (severity === "any" || a.severity === severity),
-  );
+  const visible = scoped.filter((a) => show === "all" || (show === "open" ? !a.reviewedAt : Boolean(a.reviewedAt)));
 
   return (
     <AppShell
       title="Alert management"
       description="Fields where the vegetation index changed unusually against their own recent trend. Reasons listed are possibilities to verify on the ground, not diagnoses."
     >
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="inline-flex rounded-lg border bg-card p-1" role="tablist" aria-label="Alert status">
           {TABS.map((t) => (
             <button
@@ -65,20 +82,33 @@ function Alerts() {
             </button>
           ))}
         </div>
-        <Select
-          value={severity}
-          onValueChange={(v) => void navigate({ to: ".", search: (prev) => ({ ...prev, severity: v }), replace: true })}
-        >
-          <SelectTrigger className="w-full bg-card sm:w-52" aria-label="Filter by severity">
-            <SelectValue>{severity === "any" ? "Any severity" : `${severity[0]?.toUpperCase()}${severity.slice(1)} severity`}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="any">Any severity</SelectItem>
-            <SelectItem value="high">High severity</SelectItem>
-            <SelectItem value="medium">Medium severity</SelectItem>
-            <SelectItem value="low">Low severity</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="grid gap-2 sm:grid-cols-3 lg:w-[34rem]">
+          <FilterSelect
+            label="Filter by severity"
+            anyLabel="Any severity"
+            value={severity}
+            options={[
+              { value: "high", label: "High severity" },
+              { value: "medium", label: "Medium severity" },
+              { value: "low", label: "Low severity" },
+            ]}
+            onChange={(v) => set({ severity: v })}
+          />
+          <FilterSelect
+            label="Filter by crop type"
+            anyLabel="All crops"
+            value={crop}
+            options={uniqueSorted(fields.map((f) => f.crop)).map((c) => ({ value: c, label: c }))}
+            onChange={(v) => set({ crop: v })}
+          />
+          <FilterSelect
+            label="Filter by location"
+            anyLabel="All villages"
+            value={village}
+            options={uniqueSorted(fields.map((f) => f.village)).map((v) => ({ value: v, label: v }))}
+            onChange={(v) => set({ village: v })}
+          />
+        </div>
       </div>
 
       {visible.length === 0 ? (
@@ -91,7 +121,7 @@ function Alerts() {
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           {visible.map((a) => (
-            <AlertCard key={a.id} alert={a} field={fields.find((f) => f.id === a.fieldId)} />
+            <AlertCard key={a.id} alert={a} field={fieldOf(a.fieldId)} />
           ))}
         </div>
       )}

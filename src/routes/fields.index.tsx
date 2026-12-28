@@ -3,7 +3,8 @@ import { z } from "zod";
 import { MapPinPlus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FilterSelect } from "@/components/cw/FilterSelect";
+import { uniqueSorted } from "@/lib/filters";
 import { AppShell } from "@/components/cw/AppShell";
 import { StatusBadge } from "@/components/cw/badges";
 import { useCropStore } from "@/state/crop-store";
@@ -11,7 +12,12 @@ import { latestObservation } from "@/lib/demo-data";
 import { STATUS_META, type FieldStatus } from "@/lib/ndvi";
 
 export const Route = createFileRoute("/fields/")({
-  validateSearch: z.object({ q: z.string().optional(), status: z.string().optional() }),
+  validateSearch: z.object({
+    q: z.string().optional(),
+    status: z.string().optional(),
+    crop: z.string().optional(),
+    village: z.string().optional(),
+  }),
   head: () => ({
     meta: [
       { title: "Registered fields | CropWatch from Orbit" },
@@ -34,9 +40,15 @@ function Fields() {
   const q = search.q ?? "";
   const status = STATUSES.find((s) => s === search.status) ?? "any";
 
+  const crop = search.crop ?? "any";
+  const village = search.village ?? "any";
+  const set = (patch: { status?: string; crop?: string; village?: string }) =>
+    void navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true });
+
   const needle = q.trim().toLowerCase();
   const visible = fields
     .filter((f) => status === "any" || f.status === status)
+    .filter((f) => (crop === "any" || f.crop === crop) && (village === "any" || f.village === village))
     .filter(
       (f) =>
         !needle ||
@@ -47,7 +59,7 @@ function Fields() {
   return (
     <AppShell
       title="Registered fields"
-      description={`${fields.length} parcels registered. Open a field to see its vegetation history and alerts.`}
+      description={`${visible.length} of ${fields.length} parcels shown. Open a field to see its vegetation history and alerts.`}
       actions={
         <Button asChild>
           <Link to="/onboarding">
@@ -57,7 +69,7 @@ function Fields() {
         </Button>
       }
     >
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
@@ -71,22 +83,29 @@ function Fields() {
             className="bg-card pl-9"
           />
         </div>
-        <Select
-          value={status}
-          onValueChange={(v) => void navigate({ to: ".", search: (prev) => ({ ...prev, status: v }), replace: true })}
-        >
-          <SelectTrigger className="w-full bg-card sm:w-60" aria-label="Filter by monitoring status">
-            <SelectValue>{status === "any" ? "Any status" : STATUS_META[status].label}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="any">Any status</SelectItem>
-            {STATUSES.map((s) => (
-              <SelectItem key={s} value={s}>
-                {STATUS_META[s].label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="grid gap-2 sm:grid-cols-3 lg:w-[34rem]">
+          <FilterSelect
+            label="Filter by crop type"
+            anyLabel="All crops"
+            value={crop}
+            options={uniqueSorted(fields.map((f) => f.crop)).map((c) => ({ value: c, label: c }))}
+            onChange={(v) => set({ crop: v })}
+          />
+          <FilterSelect
+            label="Filter by location"
+            anyLabel="All villages"
+            value={village}
+            options={uniqueSorted(fields.map((f) => f.village)).map((v) => ({ value: v, label: v }))}
+            onChange={(v) => set({ village: v })}
+          />
+          <FilterSelect
+            label="Filter by monitoring status"
+            anyLabel="Any status"
+            value={status}
+            options={STATUSES.map((s) => ({ value: s, label: STATUS_META[s].label }))}
+            onChange={(v) => set({ status: v })}
+          />
+        </div>
       </div>
 
       {visible.length === 0 ? (

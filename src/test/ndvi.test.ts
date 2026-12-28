@@ -36,3 +36,23 @@ describe("demo data", () => {
     });
   });
 });
+
+describe("dashboard filters", () => {
+  it("filters fields by crop and village", async () => {
+    const { filterFields } = await import("@/lib/filters");
+    const result = filterFields(DEMO_FIELDS, DEMO_ALERTS, { crop: "Wheat", village: "Khajuri", alert: "any" });
+    expect(result.length).toBeGreaterThan(0);
+    expect(result.every((f) => f.crop === "Wheat" && f.village === "Khajuri")).toBe(true);
+  });
+  it("filters fields by alert status, and reviewing an alert moves the field", async () => {
+    const { filterFields } = await import("@/lib/filters");
+    const any = { crop: "any", village: "any" };
+    const open = filterFields(DEMO_FIELDS, DEMO_ALERTS, { ...any, alert: "open" });
+    expect(open).toHaveLength(DEMO_ALERTS.filter((a) => !a.reviewedAt).length);
+    const none = filterFields(DEMO_FIELDS, DEMO_ALERTS, { ...any, alert: "none" });
+    expect(none).toHaveLength(DEMO_FIELDS.length - DEMO_ALERTS.length);
+    const allReviewed = DEMO_ALERTS.map((a) => ({ ...a, reviewedAt: "2026-12-28" }));
+    expect(filterFields(DEMO_FIELDS, allReviewed, { ...any, alert: "open" })).toHaveLength(0);
+    expect(filterFields(DEMO_FIELDS, allReviewed, { ...any, alert: "reviewed" })).toHaveLength(DEMO_ALERTS.length);
+  });
+});
