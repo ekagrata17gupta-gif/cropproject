@@ -12,7 +12,7 @@ export function LogoMark({ className }: { className?: string }) {
         transform="rotate(-28 32 32)"
         fill="none"
         strokeWidth="3"
-        className="stroke-sage"
+        className="stroke-primary-foreground/60"
       />
       <path d="M32 46c-9-5-11-15-4-25 9 3 14 12 4 25z" className="fill-primary-foreground" />
       <path d="M31 44c-1-7 0-13 1-19" strokeWidth="2" fill="none" strokeLinecap="round" className="stroke-primary" />
